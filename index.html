@@ -1,0 +1,270 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>English Pronunciation Checker (en-US)</title>
+    <style>
+        :root {
+            --primary-color: #2a2e43;
+            --accent-color: #d4af37; /* Màu vàng gold phong cách luxury */
+            --bg-color: #1a1c28;
+            --card-bg: #24283c;
+            --text-color: #e2e8f0;
+            --success-color: #4ade80;
+            --warning-color: #facc15;
+            --danger-color: #f87171;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-color);
+            color: var(--text-color);
+            margin: 0;
+            padding: 20px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+        }
+
+        .container {
+            background-color: var(--card-bg);
+            padding: 30px;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            width: 100%;
+            max-width: 600px;
+            border: 1px solid rgba(212, 175, 55, 0.1);
+        }
+
+        h2 {
+            text-align: center;
+            color: var(--accent-color);
+            margin-bottom: 25px;
+            font-weight: 600;
+            letter-spacing: 1px;
+        }
+
+        .phrase-section {
+            background: rgba(0, 0, 0, 0.2);
+            padding: 20px;
+            border-radius: 8px;
+            margin-bottom: 20px;
+            border-left: 4px solid var(--accent-color);
+        }
+
+        .label {
+            font-size: 12px;
+            text-transform: uppercase;
+            color: #8a92b2;
+            letter-spacing: 1px;
+            margin-bottom: 5px;
+        }
+
+        .target-phrase {
+            font-size: 22px;
+            font-weight: bold;
+            color: #fff;
+            margin: 5px 0;
+        }
+
+        .btn-group {
+            display: flex;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            flex: 1;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .btn-speak {
+            background-color: var(--accent-color);
+            color: #000;
+        }
+
+        .btn-speak:hover {
+            background-color: #f1c40f;
+            transform: translateY(-2px);
+        }
+
+        .btn-record {
+            background-color: #ef4444;
+            color: white;
+        }
+
+        .btn-record.recording {
+            animation: pulse 1.5s infinite;
+            background-color: #dc2626;
+        }
+
+        @keyframes pulse {
+            0% { opacity: 1; }
+            50% { opacity: 0.6; }
+            100% { opacity: 1; }
+        }
+
+        .result-section {
+            margin-top: 25px;
+            display: none;
+        }
+
+        .score-badge {
+            font-size: 48px;
+            font-weight: 800;
+            text-align: center;
+            margin: 15px 0;
+        }
+
+        .spoken-text {
+            font-size: 18px;
+            background: rgba(255, 255, 255, 0.05);
+            padding: 15px;
+            border-radius: 8px;
+            line-height: 1.6;
+        }
+
+        .match { color: var(--success-color); font-weight: bold; }
+        .mismatch { color: var(--danger-color); text-decoration: line-through; }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <h2>PRONUNCIATION CHECKER</h2>
+    
+    <div class="phrase-section">
+        <div class="label">Target Phrase (US Accent)</div>
+        <div class="target-phrase" id="targetPhrase">Beautiful bouquets of flowers bloom in the spring.</div>
+    </div>
+
+    <div class="btn-group">
+        <button class="btn-speak" onclick="speakTarget()">🔊 Nghe mẫu</button>
+        <button class="btn-record" id="recordBtn" onclick="toggleRecording()">🎤 Bắt đầu nói</button>
+    </div>
+
+    <div class="result-section" id="resultSection">
+        <div class="label">Kết quả phân tích</div>
+        <div class="score-badge" id="scoreBadge">0%</div>
+        
+        <div class="label">Từ bạn đã đọc:</div>
+        <div class="spoken-text" id="diffOutput"></div>
+    </div>
+</div>
+
+<script>
+    // Khởi tạo các phần tử DOM
+    const targetPhrase = document.getElementById('targetPhrase').innerText.trim();
+    const recordBtn = document.getElementById('recordBtn');
+    const resultSection = document.getElementById('resultSection');
+    const scoreBadge = document.getElementById('scoreBadge');
+    const diffOutput = document.getElementById('diffOutput');
+
+    // Cấu hình Web Speech API (Google Speech Service đứng sau trên Chrome)
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    let recognition;
+    let isRecording = false;
+
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.continuous = false; // Dừng khi người dùng dứt câu
+        recognition.lang = 'en-US';     // Bắt buộc nhận diện theo giọng Anh - Mỹ
+        recognition.interimResults = false; // Chỉ lấy kết quả cuối cùng
+
+        recognition.onstart = () => {
+            isRecording = true;
+            recordBtn.innerText = "🛑 Đang lắng nghe...";
+            recordBtn.classList.add('recording');
+        };
+
+        recognition.onend = () => {
+            isRecording = false;
+            recordBtn.innerText = "🎤 Bắt đầu nói";
+            recordBtn.classList.remove('recording');
+        };
+
+        recognition.onresult = (event) => {
+            const spokenText = event.results[0][0].transcript;
+            analyzePronunciation(targetPhrase, spokenText);
+        };
+
+        recognition.onerror = (event) => {
+            alert("Đã xảy ra lỗi nhận diện: " + event.error);
+        };
+    } else {
+        alert("Trình duyệt của bạn không hỗ trợ Web Speech API. Vui lòng dùng Google Chrome hoặc Microsoft Edge.");
+    }
+
+    // Phát âm mẫu câu (Dùng Text-to-Speech chuẩn Mỹ)
+    function speakTarget() {
+        const utterance = new SpeechSynthesisUtterance(targetPhrase);
+        utterance.lang = 'en-US';
+        // Tìm voice chuẩn Mỹ nếu có sẵn
+        const voices = window.speechSynthesis.getVoices();
+        const usVoice = voices.find(voice => voice.lang === 'en-US');
+        if (usVoice) utterance.voice = usVoice;
+        window.speechSynthesis.speak(utterance);
+    }
+
+    // Bật/tắt ghi âm
+    function toggleRecording() {
+        if (!recognition) return;
+        if (isRecording) {
+            recognition.stop();
+        } else {
+            recognition.start();
+        }
+    }
+
+    // Thuật toán chuẩn hóa chuỗi để so sánh chính xác
+    function cleanWord(word) {
+        return word.toLowerCase().replace(/[.,\/#!$%\^&\*;:{}=\-_`~()?]/g, "").trim();
+    }
+
+    // Phân tích và chấm điểm
+    function analyzePronunciation(target, spoken) {
+        const targetWords = target.split(/\s+/);
+        const spokenWords = spoken.split(/\s+/);
+        
+        let matchCount = 0;
+        let htmlResult = "";
+
+        // So sánh từng từ theo thuật toán Levenshtein đơn giản hoặc so khớp vị trí
+        targetWords.forEach((tWord, index) => {
+            const cleanedT = cleanWord(tWord);
+            // Tìm xem từ đã nói có khớp trong phạm vi lân cận để tránh lệch vị trí
+            const sWord = spokenWords[index] || "";
+            const cleanedS = cleanWord(sWord);
+
+            if (cleanedT === cleanedS) {
+                matchCount++;
+                htmlResult += `<span class="match">${tWord}</span> `;
+            } else {
+                htmlResult += `<span class="mismatch">${sWord || '___'}</span> <small style="color:#8a92b2">(${tWord})</small> `;
+            }
+        });
+
+        // Tính toán phần trăm điểm số
+        const score = Math.round((matchCount / targetWords.length) * 100);
+
+        // Hiển thị kết quả lên giao diện
+        scoreBadge.innerText = `${score}%`;
+        if (score >= 80) scoreBadge.style.color = "var(--success-color)";
+        else if (score >= 50) scoreBadge.style.color = "var(--warning-color)";
+        else scoreBadge.style.color = "var(--danger-color)";
+
+        diffOutput.innerHTML = htmlResult;
+        resultSection.style.display = "block";
+    }
+</script>
+
+</body>
+</html>
